@@ -143,6 +143,11 @@ function tryAddition(prev, perSide, inv) {
   const cap = prev[prev.length - 1] // lightest plate on the sleeve (prev is desc)
   const added = greedyFill(delta, inv.filter((p) => p < cap - EPS))
   if (!added) return null
+  // Reject a reducible tail: if the added plates could be a single larger plate
+  // (e.g. [2.5,2.5] -> [5]), don't stack the small ones — let the anchor handle
+  // it with a cleaner load.
+  const canonical = greedyFill(sum(added), inv)
+  if (canonical && canonical.length < added.length) return null
   const res = [...prev, ...added]
   return res.length > MAX_PLATES_PER_SIDE ? null : res
 }
