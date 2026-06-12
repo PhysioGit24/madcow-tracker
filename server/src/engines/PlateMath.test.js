@@ -182,3 +182,29 @@ test('buildRampPlan: a light set forces full consolidation (Priority C)', () => 
   assert.equal(plan[4].strategy, 'greedy')
   assert.deepEqual(plan[4].platesPerSide, [15]) // 15/side fresh
 })
+
+test('buildRampPlan: 40kg top set ramp loads cleanly — 30kg set is a single [5]', () => {
+  // Day-A style ramp to a 40kg top set. The 30kg set (5kg/side) must be [5],
+  // never [2.5,1.25,1.25]. Light sets have no heavy base, so each is clean greedy.
+  const plan = buildRampPlan([20, 25, 30, 35, 40], { round: false })
+  assert.deepEqual(platesOf(plan), [
+    [],          // 20kg — empty bar
+    [2.5],       // 25kg — 2.5/side
+    [5],         // 30kg — 5/side: a SINGLE [5], not [2.5,1.25,1.25]
+    [5, 2.5],    // 35kg — 7.5/side
+    [10],        // 40kg — 10/side: a single [10], not [5,2.5,1.25,1.25]
+  ])
+})
+
+test('buildRampPlan: warm-up sets never use a 1.25kg plate', () => {
+  // Across a spread of working weights, no warm-up (non-top) set may contain 1.25.
+  for (const top of [40, 60, 82.5, 95, 117.5]) {
+    const plan = buildRampPlan([top * 0.5, top * 0.625, top * 0.75, top * 0.875, top])
+    plan.slice(0, 4).forEach((s) => {
+      assert.ok(
+        !s.platesPerSide.includes(1.25),
+        `warm-up ${s.targetWeight}kg used a 1.25: ${s.platesPerSide}`
+      )
+    })
+  }
+})

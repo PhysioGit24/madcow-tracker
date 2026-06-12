@@ -99,10 +99,18 @@ export function buildLoadingPlan(sets) {
 // ---------------------------------------------------------------------------
 
 export const RAMP_BAR_KG = 20
-// Inventory for the ramp builder. NOTE: no 25kg plate — these are the plates
-// the gym actually has for ramping (matches the lifter's set).
+// Inventory for the ramp builder, strictly descending. NOTE: no 25kg plate —
+// these are the plates the gym actually has for ramping (matches the lifter's set).
 export const RAMP_PLATES = [20, 15, 10, 5, 2.5, 1.25]
+// Warm-up sets (1..n-1) round to the nearest 5kg, so the per-side target is
+// always a multiple of 2.5kg — a 1.25kg plate is NEVER needed and is forbidden.
+// Only the top set (rounded to 2.5kg) may use the 1.25kg plate.
+export const RAMP_WARMUP_PLATES = [20, 15, 10, 5, 2.5]
 const MAX_PLATES_PER_SIDE = 4
+// Only bother keeping a base on the bar (additive/anchor) when it spares the
+// lifter from re-racking a genuinely heavy plate. Below this, plain greedy is
+// cleaner (e.g. 5kg/side is a single [5], never [2.5,1.25,1.25]).
+const HEAVY_BASE_KG = 10
 const EPS = 1e-6
 
 const r3 = (n) => Math.round(n * 1000) / 1000
@@ -128,12 +136,12 @@ function greedyFill(target, plates = RAMP_PLATES) {
 // smaller plates onto the end (each added plate must be lighter than the
 // lightest plate already on the bar). Fails if it can't hit the target exactly
 // or would exceed the 4-plate-per-side cap.
-function tryAddition(prev, perSide) {
+function tryAddition(prev, perSide, inv) {
   const delta = r3(perSide - sum(prev))
   if (delta < -EPS) return null
   if (delta < EPS) return [...prev] // already at target — nothing to add
   const cap = prev[prev.length - 1] // lightest plate on the sleeve (prev is desc)
-  const added = greedyFill(delta, RAMP_PLATES.filter((p) => p < cap - EPS))
+  const added = greedyFill(delta, inv.filter((p) => p < cap - EPS))
   if (!added) return null
   const res = [...prev, ...added]
   return res.length > MAX_PLATES_PER_SIDE ? null : res
@@ -143,12 +151,12 @@ function tryAddition(prev, perSide) {
 // the bar and re-fill the remainder with lighter plates (never anything as
 // heavy as the anchor — that's the iron we refuse to lift). Strips the lighter
 // outer plates only. Fails on inexact fill or >4 plates.
-function tryAnchor(prev, perSide) {
+function tryAnchor(prev, perSide, inv) {
   const heavy = prev[0]
   const nHeavy = prev.filter((p) => Math.abs(p - heavy) < EPS).length
   const remainder = r3(perSide - heavy * nHeavy)
   if (remainder < -EPS) return null
-  const filled = greedyFill(remainder, RAMP_PLATES.filter((p) => p < heavy - EPS))
+  const filled = greedyFill(remainder, inv.filter((p) => p < heavy - EPS))
   if (!filled) return null
   const res = [...Array(nHeavy).fill(heavy), ...filled]
   return res.length > MAX_PLATES_PER_SIDE ? null : res
@@ -163,10 +171,9 @@ function describeAction(prev, plates, setNumber, strategy) {
   if (!add.length && !remove.length) return 'No change — same as previous set'
 
   const parts = []
-  if (strategy === 'anchor') parts.push(`Keep the ${plates[0]}kg base`)
+  if (strategy === 'anchor' && plates.length) parts.push(`Keep the ${plates[0]}kg base`)
   if (remove.length) parts.push(`strip ${fmt(remove)}`)
   if (add.length) parts.push(`add ${fmt(add)}`)
-  if (strategy === 'greedy') parts.unshift('Reset bar')
   return `${parts.join('; ')} per side`
 }
 
@@ -184,7 +191,11 @@ export function buildRampPlan(weights, { round = true } = {}) {
 
   weights.forEach((w, i) => {
     const setNumber = i + 1
-    const grid = setNumber === weights.length ? 2.5 : 5 // top set is finer
+    const isTop = setNumber === weights.length
+    const grid = isTop ? 2.5 : 5 // top set is finer
+    // Warm-up sets snap to 5kg and forbid the 1.25kg plate; the top set snaps to
+    // 2.5kg and may use it.
+    const inv = isTop ? RAMP_PLATES : RAMP_WARMUP_PLATES
     const targetWeight = round
       ? Math.max(RAMP_BAR_KG, Math.round(w / grid) * grid)
       : Math.max(RAMP_BAR_KG, w)
@@ -195,12 +206,10 @@ export function buildRampPlan(weights, { round = true } = {}) {
     if (perSide < EPS) {
       plates = []
       strategy = 'bar'
-    } else if (prev === null) {
-      plates = greedyFill(perSide) ?? [] // Set 1: standard greedy
-      strategy = 'greedy'
-    } else {
-      const addition = tryAddition(prev, perSide)
-      const anchor = addition ? null : tryAnchor(prev, perSide)
+    } else if (prev && prev.length && prev[0] >= HEAVY_BASE_KG) {
+      // Only keep a base on the bar when it spares re-racking a heavy plate.
+      const addition = tryAddition(prev, perSide, inv)
+      const anchor = addition ? null : tryAnchor(prev, perSide, inv)
       if (addition) {
         plates = addition
         strategy = 'addition'
@@ -208,9 +217,13 @@ export function buildRampPlan(weights, { round = true } = {}) {
         plates = anchor
         strategy = 'anchor'
       } else {
-        plates = greedyFill(perSide) ?? [] // Priority C: full strip + greedy
+        plates = greedyFill(perSide, inv) ?? [] // Priority C: full strip + greedy
         strategy = 'greedy'
       }
+    } else {
+      // First set, or a light set with no heavy base worth keeping: clean greedy.
+      plates = greedyFill(perSide, inv) ?? []
+      strategy = 'greedy'
     }
 
     out.push({

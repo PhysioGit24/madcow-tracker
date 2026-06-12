@@ -220,11 +220,13 @@ export function createWorkoutRouter(db) {
       const exercises = q.getAllExercises(db)
       const byId = Object.fromEntries(exercises.map((e) => [e.id, e]))
 
-      // Group sets by exercise; the top set is the highest set_number.
+      // Group sets by exercise; the PR top set is the HEAVIEST set (highest
+      // target_weight), not the highest set_number — the Day C back-off set has
+      // a higher number but a lighter weight and must not drive progression.
       const topByExercise = new Map()
       for (const s of sets) {
         const cur = topByExercise.get(s.exercise_id)
-        if (!cur || s.set_number > cur.set_number) topByExercise.set(s.exercise_id, s)
+        if (!cur || s.target_weight > cur.target_weight) topByExercise.set(s.exercise_id, s)
       }
 
       for (const [exerciseId, topSet] of topByExercise) {

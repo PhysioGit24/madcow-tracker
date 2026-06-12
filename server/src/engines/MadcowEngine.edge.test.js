@@ -22,9 +22,12 @@ test('generateSession: ramp weights are monotonically non-decreasing for all day
   for (const day of ['A', 'B', 'C']) {
     const session = generateSession(mkExercises(), day)
     for (const ex of session) {
-      for (let i = 1; i < ex.sets.length; i++) {
+      // Day C ends with a deliberate back-off set (lighter than the PR), so only
+      // the ramp up to and including the PR set must be non-decreasing.
+      const ramp = day === 'C' ? ex.sets.slice(0, -1) : ex.sets
+      for (let i = 1; i < ramp.length; i++) {
         assert.ok(
-          ex.sets[i].weight >= ex.sets[i - 1].weight,
+          ramp[i].weight >= ramp[i - 1].weight,
           `${day}/${ex.exerciseName} set ${i + 1} dropped below previous`
         )
       }

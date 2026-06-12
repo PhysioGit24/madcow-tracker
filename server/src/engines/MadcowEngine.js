@@ -45,12 +45,15 @@ export function generateSession(exercises, dayType) {
       // Wednesday: ramp up to 90% of working weight (recovery day)
       rawSets = buildSets(snapToWorkingGrid(w * 0.9), RAMP_4)
     } else if (dayType === 'C') {
-      // Friday: 4 ramping sets to working weight + 1 top set at next week's progression (3 reps)
+      // Friday: 4 ramping sets to working weight + 1 PR top set at next week's
+      // progression (3 reps) + 1 back-off set at 80% of the top set (8 reps).
       const rampSets = buildSets(w, RAMP_4)
       const progressionWeight = snapToWorkingGrid(w + ex.weekly_increment)
+      const backoffWeight = snapToWarmupGrid(progressionWeight * 0.8)
       rawSets = [
         ...rampSets,
         { setNumber: 5, weight: progressionWeight, reps: 3, isWarmup: false },
+        { setNumber: 6, weight: backoffWeight, reps: 8, isWarmup: false },
       ]
     } else {
       // Monday (A): 5 ramping sets up to working weight

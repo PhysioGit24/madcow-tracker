@@ -9,8 +9,64 @@ const DAY_LABEL = {
   C: 'Day C · Top-set (Fri)',
 }
 
+// Uniform accessory prescription. NOTE: the app has no per-day / per-week
+// accessory schedule in its data model yet — every accessory is shown each
+// session at this target. Adjust here (or wire a schedule) when that lands.
+const ACCESSORY_SETS = 3
+const ACCESSORY_REPS = 10
+
+// Static checklist of accessory lifts shown under the main work. Completion is
+// local-only (not yet persisted) — a lightweight "did I do it" tick.
+function AccessoriesBlock({ accessories }) {
+  const [done, setDone] = useState(() => new Set())
+  if (!accessories.length) return null
+
+  const toggle = (name) =>
+    setDone((prev) => {
+      const next = new Set(prev)
+      next.has(name) ? next.delete(name) : next.add(name)
+      return next
+    })
+
+  return (
+    <Card className="mt-3">
+      <p className="mb-2 text-sm font-semibold text-gray-300">
+        Accessories
+        <span className="ml-2 font-normal text-gray-500">
+          {ACCESSORY_SETS} × {ACCESSORY_REPS} each
+        </span>
+      </p>
+      <ul className="space-y-1.5">
+        {accessories.map((a) => {
+          const checked = done.has(a.name)
+          return (
+            <li key={a.name}>
+              <label className="flex cursor-pointer items-center gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() => toggle(a.name)}
+                  className="h-4 w-4 shrink-0 accent-emerald-500"
+                />
+                <span className={`flex-1 ${checked ? 'text-gray-500 line-through' : ''}`}>
+                  {a.name}
+                </span>
+                <span className="shrink-0 text-xs text-gray-400">
+                  {ACCESSORY_SETS}×{ACCESSORY_REPS}
+                  {a.currentWorkingWeight > 0 ? ` · ${a.currentWorkingWeight}kg` : ' · bodyweight'}
+                </span>
+              </label>
+            </li>
+          )
+        })}
+      </ul>
+    </Card>
+  )
+}
+
 export default function WorkoutView() {
   const [session, setSession] = useState(null)
+  const [accessories, setAccessories] = useState([])
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState(null)
@@ -26,6 +82,11 @@ export default function WorkoutView() {
 
   useEffect(() => {
     load()
+    // Accessory roster rarely changes; fetch once.
+    api
+      .getExercises()
+      .then((all) => setAccessories(all.filter((e) => e.liftType === 'accessory')))
+      .catch(() => {}) // non-fatal: mains still render
   }, [])
 
   async function handleLogSet(setId, actualReps) {
@@ -109,6 +170,8 @@ export default function WorkoutView() {
           />
         ))}
       </div>
+
+      <AccessoriesBlock accessories={accessories} />
 
       <button
         onClick={handleComplete}

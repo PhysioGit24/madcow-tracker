@@ -87,26 +87,31 @@ test('Day B: exercises are Squat, Overhead Press, Deadlift', () => {
 
 // --- generateSession Day C (Friday) ---
 
-test('Day C: generates 3 exercises with 5 sets each', () => {
+test('Day C: generates 3 exercises with 6 sets each (ramp + PR + back-off)', () => {
   const session = generateSession(EXERCISES, 'C')
   assert.equal(session.length, 3)
   for (const ex of session) {
-    assert.equal(ex.sets.length, 5)
+    assert.equal(ex.sets.length, 6)
   }
 })
 
-test('Day C: final set targets next week progression weight', () => {
+test('Day C: the PR set (set 5) targets next week progression weight at 3 reps', () => {
   const session = generateSession(EXERCISES, 'C')
   const squat = session.find(e => e.exerciseName === 'Squat')
   // Squat working weight 100kg + 5kg increment = 105kg
   assert.equal(squat.sets[4].weight, 105)
+  assert.equal(squat.sets[4].reps, 3)
 })
 
-test('Day C: final set is 3 reps', () => {
+test('Day C: the back-off set (set 6) is 8 reps at ~80% of the PR set', () => {
   const session = generateSession(EXERCISES, 'C')
-  for (const ex of session) {
-    assert.equal(ex.sets[4].reps, 3)
-  }
+  const squat = session.find(e => e.exerciseName === 'Squat')
+  const pr = squat.sets[4].weight        // 105
+  const backoff = squat.sets[5]
+  assert.equal(backoff.reps, 8)
+  // 80% of 105 = 84, snapped to the nearest 5kg = 85
+  assert.equal(backoff.weight, 85)
+  assert.ok(backoff.weight < pr, 'back-off must be lighter than the PR set')
 })
 
 // --- applyProgression ---

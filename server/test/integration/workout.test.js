@@ -44,14 +44,15 @@ test('workout lifecycle: failed Day C top set stalls that lift only', async () =
     await playThroughSession(base) // A
     await playThroughSession(base) // B
 
-    // Day C — log everything at target EXCEPT squat top set (fail it)
+    // Day C — log everything at target EXCEPT the squat PR set (fail it). The PR
+    // set is the HEAVIEST set, not the last one (the last set is the back-off).
     const { body: session } = await getJson(base, '/api/workout/today')
     assert.equal(session.dayType, 'C')
     for (const ex of session.exercises) {
-      const lastIdx = ex.sets.length - 1
-      for (let i = 0; i < ex.sets.length; i++) {
-        const set = ex.sets[i]
-        const reps = ex.exerciseName === 'Squat' && i === lastIdx ? 1 : set.targetReps
+      const prWeight = Math.max(...ex.sets.map((s) => s.targetWeight))
+      for (const set of ex.sets) {
+        const isSquatPr = ex.exerciseName === 'Squat' && set.targetWeight === prWeight
+        const reps = isSquatPr ? 1 : set.targetReps
         await sendJson(base, 'POST', `/api/workout/sessions/${session.sessionId}/sets/${set.id}`, { actualReps: reps })
       }
     }

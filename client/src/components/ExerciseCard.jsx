@@ -2,22 +2,30 @@ import { useState } from 'react'
 import { Card } from './ui.jsx'
 import { PlateStack, HaulList } from './PlateGuide.jsx'
 
-// A single set row. Interactive in the Workout view (log reps), read-only in Plan.
+// A single set row. Interactive in the Workout view (Succeed/Fail), read-only in
+// Plan. Reps are dictated by the program and shown as static text — never editable.
 function SetRow({ set, onLog, busy }) {
-  const [reps, setReps] = useState(set.actualReps ?? set.targetReps)
+  // 'working' sets at 8 reps are the Day C back-off; everything else is a warm-up
+  // or a straight working set.
+  const label =
+    set.setType === 'warmup' ? 'Warm-up' : set.targetReps === 8 ? 'Back-off' : 'Working'
+  const failed = set.completed && (set.actualReps ?? 0) === 0
+  const succeeded = set.completed && !failed
 
   return (
     <div
       className={`flex items-center gap-3 rounded-lg border px-3 py-2 ${
-        set.completed ? 'border-emerald-800 bg-emerald-950/30' : 'border-gray-800 bg-gray-950'
+        succeeded
+          ? 'border-emerald-800 bg-emerald-950/30'
+          : failed
+            ? 'border-rose-800 bg-rose-950/30'
+            : 'border-gray-800 bg-gray-950'
       }`}
     >
       <div className="w-16 shrink-0">
-        <p className="text-[10px] uppercase tracking-wide text-gray-500">
-          {set.setType === 'warmup' ? 'Warm-up' : 'Working'}
-        </p>
+        <p className="text-[10px] uppercase tracking-wide text-gray-500">{label}</p>
         <p className="font-semibold">{set.targetWeight}kg</p>
-        <p className="text-xs text-gray-400">× {set.targetReps}</p>
+        <p className="text-xs text-gray-400">Target: {set.targetReps} reps</p>
       </div>
 
       <div className="min-w-0 flex-1">
@@ -27,25 +35,33 @@ function SetRow({ set, onLog, busy }) {
         )}
       </div>
 
-      {onLog && (
-        <div className="flex shrink-0 items-center gap-1.5">
-          <input
-            type="number"
-            min="0"
-            value={reps}
-            onChange={(e) => setReps(e.target.value)}
-            className="w-12 rounded border border-gray-700 bg-gray-900 px-1.5 py-1 text-center text-sm"
-            aria-label="actual reps"
-          />
-          <button
-            disabled={busy}
-            onClick={() => onLog(set.id, Number(reps))}
-            className="rounded bg-emerald-600 px-2.5 py-1 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+      {onLog &&
+        (set.completed ? (
+          <span
+            className={`shrink-0 text-sm font-semibold ${
+              failed ? 'text-rose-400' : 'text-emerald-400'
+            }`}
           >
-            {set.completed ? '✓' : 'Log'}
-          </button>
-        </div>
-      )}
+            {failed ? '✗ Failed' : '✓ Done'}
+          </span>
+        ) : (
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              disabled={busy}
+              onClick={() => onLog(set.id, set.targetReps)}
+              className="rounded bg-emerald-600 px-2.5 py-1 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+            >
+              ✓ Succeed
+            </button>
+            <button
+              disabled={busy}
+              onClick={() => onLog(set.id, 0)}
+              className="rounded bg-rose-600 px-2.5 py-1 text-sm font-medium text-white hover:bg-rose-500 disabled:opacity-50"
+            >
+              ✗ Failed
+            </button>
+          </div>
+        ))}
     </div>
   )
 }
