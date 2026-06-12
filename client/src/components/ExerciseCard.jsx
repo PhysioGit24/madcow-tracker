@@ -22,6 +22,9 @@ function SetRow({ set, onLog, busy }) {
 
       <div className="min-w-0 flex-1">
         <PlateStack plates={set.plates} />
+        {set.actionText && (
+          <p className="mt-1 text-[11px] text-gray-400">{set.actionText}</p>
+        )}
       </div>
 
       {onLog && (

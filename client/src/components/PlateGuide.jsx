@@ -2,13 +2,13 @@ import { summarisePlates } from './ui.jsx'
 
 // Plate sizes → tailwind colour, roughly mirroring real calibrated-plate colours.
 const PLATE_STYLE = {
-  25: 'bg-red-600',
-  20: 'bg-blue-600',
-  15: 'bg-yellow-500 text-black',
-  10: 'bg-green-600',
-  5: 'bg-gray-200 text-black',
-  2.5: 'bg-rose-400 text-black',
-  1.25: 'bg-gray-400 text-black',
+  25: 'bg-blue-600',
+  20: 'bg-black text-white',
+  15: 'bg-yellow-400 text-black',
+  10: 'bg-green-500 text-black',
+  5: 'bg-red-600 text-white',
+  2.5: 'bg-purple-500 text-black',
+  1.25: 'bg-pink-400 text-black',
 }
 
 // Visual stack of the plates on ONE side of the bar (heaviest nearest the bar).

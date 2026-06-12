@@ -7,6 +7,7 @@ import {
   platesPerSide,
   plateChanges,
   buildLoadingPlan,
+  buildRampPlan,
   WARMUP_PLATES,
 } from './PlateMath.js'
 
@@ -127,4 +128,57 @@ test('buildLoadingPlan: first set changes = load from scratch', () => {
   const { sets: planned } = buildLoadingPlan(sets)
   assert.deepEqual(planned[0].changes.add, [20])
   assert.deepEqual(planned[0].changes.remove, [])
+})
+
+// --- buildRampPlan (Smart Lazy Loading) ---
+
+const platesOf = (plan) => plan.map((s) => s.platesPerSide)
+
+test('buildRampPlan: the [50,65,75,90,100] case proves Priority B (no heavy strip)', () => {
+  const plan = buildRampPlan([50, 65, 75, 90, 100])
+
+  // Full additive trace: never strips the heaviest 15kg base.
+  assert.deepEqual(platesOf(plan), [
+    [15],            // Set 1: greedy
+    [15, 5, 2.5],    // Set 2: pure addition (slide 5 + 2.5 on)
+    [15, 10, 2.5],   // Set 3: anchor 15, swap 5→10 (NOT 20!)
+    [15, 10, 10],    // Set 4: anchor 15, build with 10s (not a 2nd 15)
+    [15, 10, 10, 5], // Set 5: pure addition — the ideal top set
+  ])
+
+  // Top set is the requested shape.
+  assert.deepEqual(plan[4].platesPerSide, [15, 10, 10, 5])
+  // Every set keeps the original 15kg anchor on the bar.
+  assert.ok(plan.every((s) => s.platesPerSide[0] === 15))
+  // 4-plate-per-side cap respected throughout.
+  assert.ok(plan.every((s) => s.platesPerSide.length <= 4))
+
+  // Spec's exact Priority-B example: from [15,5,2.5] @22.5 → 27.5/side, the
+  // result MUST be [15,10,2.5] (keep the 15, swap 5→10) — never [20,5,2.5].
+  assert.deepEqual(plan[1].platesPerSide, [15, 5, 2.5]) // the [22.5] state
+  assert.deepEqual(plan[2].platesPerSide, [15, 10, 2.5]) // → [27.5]
+  assert.equal(plan[2].strategy, 'anchor')
+  assert.match(plan[2].actionText, /Keep the 15kg base/)
+})
+
+test('buildRampPlan: rounds 1-4 to 5kg and the top set to 2.5kg', () => {
+  const plan = buildRampPlan([62, 73, 84, 93, 101])
+  assert.deepEqual(
+    plan.map((s) => s.targetWeight),
+    [60, 75, 85, 95, 100], // 62→60, 73→75, 84→85, 93→95 (nearest 5); 101→100 (nearest 2.5)
+  )
+})
+
+test('buildRampPlan: Set 1 uses standard greedy', () => {
+  const plan = buildRampPlan([100, 100, 100, 100, 100])
+  assert.deepEqual(plan[0].platesPerSide, [20, 20]) // 40/side greedy
+  assert.equal(plan[0].strategy, 'greedy')
+  assert.match(plan[0].actionText, /^Load /)
+})
+
+test('buildRampPlan: a light set forces full consolidation (Priority C)', () => {
+  // Drop back down after a heavy set — addition/anchor can't lighten, so reset.
+  const plan = buildRampPlan([100, 100, 100, 100, 50])
+  assert.equal(plan[4].strategy, 'greedy')
+  assert.deepEqual(plan[4].platesPerSide, [15]) // 15/side fresh
 })

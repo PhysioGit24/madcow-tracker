@@ -1,9 +1,26 @@
 import { Router } from 'express'
 import { generateSession, applyProgression, NEXT_DAY, DAY_EXERCISES } from '../engines/MadcowEngine.js'
-import { buildLoadingPlan } from '../engines/PlateMath.js'
+import { buildRampPlan, ALL_PLATES } from '../engines/PlateMath.js'
 import * as q from '../db/queries.js'
 
 const today = () => new Date().toISOString().slice(0, 10)
+
+// Additive "smart lazy loading" plate plan for one exercise's ramp. Takes the
+// already-final per-set target weights (kg) and returns per-set plate layouts +
+// the human action text, plus a haul list (max count of each plate size needed
+// across any single set — bring these to the rack before set 1).
+function loadingFor(weights) {
+  const ramp = buildRampPlan(weights, { round: false })
+  const maxPerSize = {}
+  for (const s of ramp) {
+    const counts = s.platesPerSide.reduce((m, p) => ((m[p] = (m[p] || 0) + 1), m), {})
+    for (const [p, n] of Object.entries(counts)) {
+      maxPerSize[+p] = Math.max(maxPerSize[+p] || 0, n)
+    }
+  }
+  const haulList = ALL_PLATES.flatMap((p) => Array(maxPerSize[p] || 0).fill(p))
+  return { ramp, haulList }
+}
 
 // Decide which day_type comes next: continue an open session, or rotate from the
 // last completed one. A brand-new program starts at Day A.
@@ -59,17 +76,11 @@ function shapeSession(db, session) {
   }
 
   const exercises = [...byExercise.values()].map((ex) => {
-    const plan = buildLoadingPlan(
-      ex.rows.map((s) => ({
-        weight: s.target_weight,
-        reps: s.target_reps,
-        isWarmup: s.set_type === 'warmup',
-      }))
-    )
+    const { ramp, haulList } = loadingFor(ex.rows.map((s) => s.target_weight))
     return {
       exerciseName: ex.exerciseName,
       category: ex.category,
-      haulList: plan.haulList,
+      haulList,
       sets: ex.rows.map((s, i) => ({
         id: s.id,
         setNumber: s.set_number,
@@ -78,7 +89,8 @@ function shapeSession(db, session) {
         targetReps: s.target_reps,
         actualReps: s.actual_reps,
         completed: !!s.completed,
-        plates: plan.sets[i].plates ?? [],
+        plates: ramp[i].platesPerSide,
+        actionText: ramp[i].actionText,
       })),
     }
   })
@@ -119,18 +131,22 @@ export function createWorkoutRouter(db) {
 
     res.json({
       dayType: nextDay,
-      exercises: plan.map((p) => ({
-        exerciseName: p.exerciseName,
-        category: byName[p.exerciseName]?.category ?? null,
-        haulList: p.haulList,
-        sets: p.sets.map((s, i) => ({
-          setNumber: i + 1,
-          setType: s.isWarmup ? 'warmup' : 'working',
-          targetWeight: s.weight,
-          targetReps: s.reps,
-          plates: s.plates ?? [],
-        })),
-      })),
+      exercises: plan.map((p) => {
+        const { ramp, haulList } = loadingFor(p.sets.map((s) => s.weight))
+        return {
+          exerciseName: p.exerciseName,
+          category: byName[p.exerciseName]?.category ?? null,
+          haulList,
+          sets: p.sets.map((s, i) => ({
+            setNumber: i + 1,
+            setType: s.isWarmup ? 'warmup' : 'working',
+            targetWeight: s.weight,
+            targetReps: s.reps,
+            plates: ramp[i].platesPerSide,
+            actionText: ramp[i].actionText,
+          })),
+        }
+      }),
     })
   })
 
