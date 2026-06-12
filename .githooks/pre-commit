@@ -1,0 +1,10 @@
+#!/bin/sh
+# Pre-commit gate (see cicd.md). Blocks the commit if lint or server tests fail.
+# Do not bypass with --no-verify.
+set -e
+
+echo "pre-commit: lint"
+npm run lint
+
+echo "pre-commit: server tests"
+npm run test --workspace=server
