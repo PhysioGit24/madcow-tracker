@@ -17,8 +17,8 @@ test('queries: the five Madcow barbell lifts are seeded as main lifts', () => {
 test('queries: accessory lifts are seeded for onboarding', () => {
   const db = createMemoryDb()
   const accessories = q.getAllExercises(db).filter((e) => e.lift_type === 'accessory')
-  assert.equal(accessories.length, 7)
-  assert.ok(accessories.some((e) => e.name === 'Pull Up'))
+  assert.equal(accessories.length, 9)
+  assert.ok(accessories.some((e) => e.name === 'Pull-ups'))
 })
 
 test('queries: updateWorkingWeight persists new weight', () => {

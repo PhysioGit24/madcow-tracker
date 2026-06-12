@@ -20,15 +20,27 @@ INSERT OR IGNORE INTO exercises (name, category, lift_type, current_working_weig
   ('Overhead Press', 'upper', 'main', 0, 2.5),
   ('Deadlift',       'lower', 'main', 0, 5.0);
 
--- Accessory lifts entered as an RPE-8 weight at onboarding.
+-- Migrate legacy accessory names to the current programme's names. These run on
+-- every boot and are no-ops once applied (so existing weights are preserved).
+-- Must run BEFORE the INSERT OR IGNORE below to avoid duplicate rows.
+UPDATE exercises SET name = 'Pull-ups'                WHERE name = 'Pull Up';
+UPDATE exercises SET name = 'Weighted Dips'           WHERE name = 'Dips';
+UPDATE exercises SET name = 'Barbell Curls'           WHERE name = 'Biceps Curls';
+UPDATE exercises SET name = 'Dumbbell Lateral Raises' WHERE name = 'DB Lateral Raises';
+UPDATE exercises SET name = 'Farmer''s Walks'         WHERE name = 'Farmers Carry';
+
+-- Accessory lifts. The LOAD lives here (current_working_weight, editable by the
+-- user); the per-day sets/reps schedule lives in engines/accessories.js.
 INSERT OR IGNORE INTO exercises (name, category, lift_type, current_working_weight, weekly_increment) VALUES
-  ('Pull Up',                  'upper', 'accessory', 0, 2.5),
-  ('Biceps Curls',            'upper', 'accessory', 0, 2.5),
-  ('Dips',                     'upper', 'accessory', 0, 2.5),
-  ('DB Lateral Raises',        'upper', 'accessory', 0, 2.5),
-  ('Farmers Carry',            'lower', 'accessory', 0, 2.5),
-  ('Shrugs',                   'upper', 'accessory', 0, 2.5),
-  ('Weighted Hyperextensions', 'lower', 'accessory', 0, 2.5);
+  ('Weighted Hyperextensions', 'lower', 'accessory', 0, 2.5),
+  ('Sit-ups',                  'lower', 'accessory', 0, 2.5),
+  ('Plank',                    'lower', 'accessory', 0, 2.5),
+  ('Weighted Dips',            'upper', 'accessory', 0, 2.5),
+  ('Barbell Curls',            'upper', 'accessory', 0, 2.5),
+  ('Dumbbell Lateral Raises',  'upper', 'accessory', 0, 2.5),
+  ('Pull-ups',                 'upper', 'accessory', 0, 2.5),
+  ('Y-T-W Postural Circuit',   'upper', 'accessory', 0, 2.5),
+  ('Farmer''s Walks',          'lower', 'accessory', 0, 2.5);
 
 -- A single training day (Mon/Wed/Fri maps to day_type A/B/C).
 CREATE TABLE IF NOT EXISTS workout_sessions (

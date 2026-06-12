@@ -33,13 +33,13 @@ test('GET /exercises returns the roster grouped by lift type with weights', asyn
     const res = await fetch(`${base}/api/workout/exercises`)
     const body = await res.json()
     assert.equal(res.status, 200)
-    assert.equal(body.length, 12) // 5 main barbell lifts + 7 accessories
+    assert.equal(body.length, 14) // 5 main barbell lifts + 9 accessories
     const squat = body.find((e) => e.name === 'Squat')
     assert.equal(squat.liftType, 'main')
     assert.equal(squat.currentWorkingWeight, 100)
     // All five barbell lifts are mains now; accessories are the supplementary list.
     assert.equal(body.find((e) => e.name === 'Deadlift').liftType, 'main')
-    assert.equal(body.find((e) => e.name === 'Pull Up').liftType, 'accessory')
+    assert.equal(body.find((e) => e.name === 'Pull-ups').liftType, 'accessory')
   })
 })
 
@@ -82,11 +82,11 @@ test('PUT /weights accepts 0 for an accessory (bodyweight)', async () => {
     const res = await fetch(`${base}/api/workout/weights`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ weights: { 'Pull Up': 0, Dips: 0 } }),
+      body: JSON.stringify({ weights: { 'Pull-ups': 0, 'Weighted Dips': 0 } }),
     })
     assert.equal(res.status, 200)
-    assert.equal(q.getExerciseByName(db, 'Pull Up').current_working_weight, 0)
-    assert.equal(q.getExerciseByName(db, 'Dips').current_working_weight, 0)
+    assert.equal(q.getExerciseByName(db, 'Pull-ups').current_working_weight, 0)
+    assert.equal(q.getExerciseByName(db, 'Weighted Dips').current_working_weight, 0)
   })
 })
 
@@ -95,10 +95,10 @@ test('PUT /weights rejects a negative weight on any lift', async () => {
     const res = await fetch(`${base}/api/workout/weights`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ weights: { 'Pull Up': -5 } }),
+      body: JSON.stringify({ weights: { 'Pull-ups': -5 } }),
     })
     assert.equal(res.status, 400)
-    assert.equal(q.getExerciseByName(db, 'Pull Up').current_working_weight, 0)
+    assert.equal(q.getExerciseByName(db, 'Pull-ups').current_working_weight, 0)
   })
 })
 
@@ -123,6 +123,13 @@ test('GET /today creates and returns a Day A session', async () => {
     assert.equal(body.exercises[0].sets.length, 5)
     // Top working set equals the seeded squat weight
     assert.equal(body.exercises[0].sets[4].targetWeight, 100)
+    // Day A accessory block: scheduled lifts with a target + editable weight.
+    assert.deepEqual(
+      body.accessories.map((a) => a.name),
+      ['Weighted Hyperextensions', 'Sit-ups', 'Plank']
+    )
+    assert.equal(body.accessories.find((a) => a.name === 'Plank').target, '3 × 60s')
+    assert.ok(body.accessories.every((a) => typeof a.weight === 'number'))
   })
 })
 

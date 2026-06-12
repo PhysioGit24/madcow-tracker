@@ -59,6 +59,16 @@ export function markSessionComplete(db, id, completedAt) {
     .run(completedAt, id)
 }
 
+// How many sessions of a given day_type have been completed. Used to flip the
+// Day C accessory week (Y-T-W vs Farmer's Walks) every Friday.
+export function getCompletedSessionCount(db, dayType) {
+  return db
+    .prepare(
+      "SELECT COUNT(*) AS n FROM workout_sessions WHERE day_type = ? AND completed_at IS NOT NULL"
+    )
+    .get(dayType).n
+}
+
 // --- Workout sets ---
 
 export function insertSet(db, set) {

@@ -1,9 +1,22 @@
 import { Router } from 'express'
 import { generateSession, applyProgression, NEXT_DAY, DAY_EXERCISES } from '../engines/MadcowEngine.js'
 import { buildRampPlan, ALL_PLATES } from '../engines/PlateMath.js'
+import { accessoriesForDay } from '../engines/accessories.js'
 import * as q from '../db/queries.js'
 
 const today = () => new Date().toISOString().slice(0, 10)
+
+// The accessory block for a day: the scheduled lifts (Day C flips its week every
+// completed Friday) joined with each lift's current editable weight.
+function accessoryBlock(db, dayType) {
+  const weekIndex = dayType === 'C' ? q.getCompletedSessionCount(db, 'C') % 2 : 0
+  const weights = new Map(q.getAllExercises(db).map((e) => [e.name, e.current_working_weight]))
+  return accessoriesForDay(dayType, weekIndex).map((a) => ({
+    name: a.name,
+    target: a.target,
+    weight: weights.get(a.name) ?? 0,
+  }))
+}
 
 // Additive "smart lazy loading" plate plan for one exercise's ramp. Takes the
 // already-final per-set target weights (kg) and returns per-set plate layouts +
@@ -101,6 +114,7 @@ function shapeSession(db, session) {
     scheduledDate: session.scheduled_date,
     completedAt: session.completed_at,
     exercises,
+    accessories: accessoryBlock(db, session.day_type),
   }
 }
 
@@ -131,6 +145,7 @@ export function createWorkoutRouter(db) {
 
     res.json({
       dayType: nextDay,
+      accessories: accessoryBlock(db, nextDay),
       exercises: plan.map((p) => {
         const { ramp, haulList } = loadingFor(p.sets.map((s) => s.weight))
         return {

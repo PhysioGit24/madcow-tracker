@@ -9,56 +9,62 @@ const DAY_LABEL = {
   C: 'Day C · Top-set (Fri)',
 }
 
-// Uniform accessory prescription. NOTE: the app has no per-day / per-week
-// accessory schedule in its data model yet — every accessory is shown each
-// session at this target. Adjust here (or wire a schedule) when that lands.
-const ACCESSORY_SETS = 3
-const ACCESSORY_REPS = 10
+// One accessory row: a done checkbox, the name, its static set/rep target, and
+// an editable weight field. The target is fixed by the programme; the weight is
+// the user's load and is persisted via PUT /weights when committed.
+function AccessoryRow({ accessory, onCommitWeight }) {
+  const [checked, setChecked] = useState(false)
+  const [weight, setWeight] = useState(String(accessory.weight ?? 0))
 
-// Static checklist of accessory lifts shown under the main work. Completion is
-// local-only (not yet persisted) — a lightweight "did I do it" tick.
-function AccessoriesBlock({ accessories }) {
-  const [done, setDone] = useState(() => new Set())
-  if (!accessories.length) return null
-
-  const toggle = (name) =>
-    setDone((prev) => {
-      const next = new Set(prev)
-      next.has(name) ? next.delete(name) : next.add(name)
-      return next
-    })
+  const commit = () => {
+    const n = Number(weight)
+    if (Number.isFinite(n) && n >= 0 && n !== accessory.weight) onCommitWeight(accessory.name, n)
+  }
 
   return (
+    <li className="flex items-center gap-3 text-sm">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={() => setChecked((v) => !v)}
+        className="h-4 w-4 shrink-0 accent-emerald-500"
+        aria-label={`${accessory.name} done`}
+      />
+      <span className={`flex-1 truncate ${checked ? 'text-gray-500 line-through' : ''}`}>
+        {accessory.name}
+      </span>
+      <span className="shrink-0 text-xs text-gray-400">{accessory.target}</span>
+      <span className="flex shrink-0 items-center gap-1">
+        <input
+          type="number"
+          min="0"
+          inputMode="decimal"
+          value={weight}
+          onChange={(e) => setWeight(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur()
+          }}
+          className="w-14 rounded border border-gray-700 bg-gray-900 px-1.5 py-1 text-center text-xs"
+          aria-label={`${accessory.name} weight in kg`}
+        />
+        <span className="text-xs text-gray-500">kg</span>
+      </span>
+    </li>
+  )
+}
+
+// The Accessories block: the day's scheduled accessories (Day C alternates
+// weekly), each with a done tick and an editable weight.
+function AccessoriesBlock({ accessories, onSetWeight }) {
+  if (!accessories?.length) return null
+  return (
     <Card className="mt-3">
-      <p className="mb-2 text-sm font-semibold text-gray-300">
-        Accessories
-        <span className="ml-2 font-normal text-gray-500">
-          {ACCESSORY_SETS} × {ACCESSORY_REPS} each
-        </span>
-      </p>
-      <ul className="space-y-1.5">
-        {accessories.map((a) => {
-          const checked = done.has(a.name)
-          return (
-            <li key={a.name}>
-              <label className="flex cursor-pointer items-center gap-3 text-sm">
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() => toggle(a.name)}
-                  className="h-4 w-4 shrink-0 accent-emerald-500"
-                />
-                <span className={`flex-1 ${checked ? 'text-gray-500 line-through' : ''}`}>
-                  {a.name}
-                </span>
-                <span className="shrink-0 text-xs text-gray-400">
-                  {ACCESSORY_SETS}×{ACCESSORY_REPS}
-                  {a.currentWorkingWeight > 0 ? ` · ${a.currentWorkingWeight}kg` : ' · bodyweight'}
-                </span>
-              </label>
-            </li>
-          )
-        })}
+      <p className="mb-2 text-sm font-semibold text-gray-300">Accessories</p>
+      <ul className="space-y-2">
+        {accessories.map((a) => (
+          <AccessoryRow key={a.name} accessory={a} onCommitWeight={onSetWeight} />
+        ))}
       </ul>
     </Card>
   )
@@ -66,7 +72,6 @@ function AccessoriesBlock({ accessories }) {
 
 export default function WorkoutView() {
   const [session, setSession] = useState(null)
-  const [accessories, setAccessories] = useState([])
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState(null)
@@ -82,12 +87,17 @@ export default function WorkoutView() {
 
   useEffect(() => {
     load()
-    // Accessory roster rarely changes; fetch once.
-    api
-      .getExercises()
-      .then((all) => setAccessories(all.filter((e) => e.liftType === 'accessory')))
-      .catch(() => {}) // non-fatal: mains still render
   }, [])
+
+  // Persist an edited accessory weight, then refresh so the block reflects it.
+  async function handleSetAccessoryWeight(name, weight) {
+    try {
+      await api.setWeights({ [name]: weight })
+      await load()
+    } catch (e) {
+      setError(e.message)
+    }
+  }
 
   async function handleLogSet(setId, actualReps) {
     setBusy(true)
@@ -171,7 +181,7 @@ export default function WorkoutView() {
         ))}
       </div>
 
-      <AccessoriesBlock accessories={accessories} />
+      <AccessoriesBlock accessories={session.accessories} onSetWeight={handleSetAccessoryWeight} />
 
       <button
         onClick={handleComplete}
