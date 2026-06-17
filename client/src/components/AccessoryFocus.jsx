@@ -1,33 +1,12 @@
 import { useEffect, useState } from 'react'
+import EditableNumber from './EditableNumber.jsx'
+import SetTimeline from './SetTimeline.jsx'
 
 // Full-screen focus view for an accessory — now a set-by-set stepper that mirrors
 // SetFocus. The editable Weight (kg) and Target (reps/time) inputs replace the main
 // lift's static hero readout, but the set timeline + big Passed/Failed buttons +
 // auto-advance behaviour are identical. Logging the final set closes the view
 // (handled by the parent) and marks the accessory done on the overview.
-
-// One node in the horizontal set timeline. Accessory sets are uniform (same weight
-// + target), so each node just shows the working load.
-function AccTimelineNode({ index, result, active, weight }) {
-  const failed = result && !result.passed
-  const succeeded = result && result.passed
-
-  let circle = 'border-gray-600 bg-gray-900 text-gray-500'
-  if (failed) circle = 'border-rose-500 bg-rose-500 text-white'
-  else if (succeeded) circle = 'border-emerald-500 bg-emerald-500 text-gray-950'
-  else if (active) circle = 'border-emerald-400 bg-emerald-500 text-gray-950 ring-4 ring-emerald-500/30'
-
-  return (
-    <div className="flex flex-1 flex-col items-center gap-1">
-      <div className={`z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 text-xs font-bold ${circle}`}>
-        {failed ? '✗' : succeeded ? '✓' : index + 1}
-      </div>
-      <span className={`text-[11px] font-semibold ${active ? 'text-emerald-300' : 'text-gray-400'}`}>
-        {weight > 0 ? `${weight}` : 'BW'}
-      </span>
-    </div>
-  )
-}
 
 export default function AccessoryFocus({
   accessory,
@@ -37,10 +16,8 @@ export default function AccessoryFocus({
   onLogSet,
   onBack,
 }) {
-  const [weight, setWeight] = useState(String(accessory.weight ?? 0))
   const [target, setTarget] = useState(String(accessory.target ?? ''))
 
-  useEffect(() => setWeight(String(accessory.weight ?? 0)), [accessory.weight])
   useEffect(() => setTarget(String(accessory.target ?? '')), [accessory.target])
 
   const total = accessory.sets
@@ -48,11 +25,6 @@ export default function AccessoryFocus({
   const allDone = done >= total
   const idx = allDone ? total - 1 : done // current (next-to-log) set
 
-  const commitWeight = () => {
-    const n = Number(weight)
-    if (Number.isFinite(n) && n >= 0 && n !== accessory.weight) onSetWeight(accessory.id, n)
-    else setWeight(String(accessory.weight ?? 0))
-  }
   const commitTarget = () => {
     const t = target.trim()
     if (t && t !== accessory.target) onSetTarget(accessory.id, t)
@@ -88,16 +60,10 @@ export default function AccessoryFocus({
             Working weight
           </label>
           <div className="flex items-end justify-center gap-2">
-            <input
-              type="number"
+            <EditableNumber
+              value={accessory.weight ?? 0}
+              onCommit={(n) => onSetWeight(accessory.id, n)}
               min="0"
-              inputMode="decimal"
-              value={weight}
-              onChange={(e) => setWeight(e.target.value)}
-              onBlur={commitWeight}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') e.currentTarget.blur()
-              }}
               className="w-40 rounded-2xl border border-gray-800 bg-gray-900 py-3 text-center text-5xl font-extrabold focus:border-emerald-500 focus:outline-none"
               aria-label={`${accessory.name} weight in kg`}
             />
@@ -128,20 +94,13 @@ export default function AccessoryFocus({
         </div>
 
         {/* Subway-style set timeline */}
-        <div className="relative w-full max-w-sm px-2">
-          <div className="absolute left-6 right-6 top-4 h-0.5 bg-gray-700" />
-          <div className="relative flex justify-between">
-            {Array.from({ length: total }, (_, i) => (
-              <AccTimelineNode
-                key={i}
-                index={i}
-                result={progress[i]}
-                active={!allDone && i === idx}
-                weight={accessory.weight}
-              />
-            ))}
-          </div>
-        </div>
+        <SetTimeline
+          items={Array.from({ length: total }, (_, i) => ({
+            status: progress[i] ? (progress[i].passed ? 'passed' : 'failed') : 'pending',
+            label: accessory.weight > 0 ? `${accessory.weight}` : 'BW',
+          }))}
+          activeIndex={allDone ? -1 : idx}
+        />
       </div>
 
       {/* Big bottom actions — Passed / Failed (or Back when done) */}

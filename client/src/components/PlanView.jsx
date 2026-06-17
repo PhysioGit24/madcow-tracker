@@ -1,17 +1,12 @@
-import { useEffect, useState } from 'react'
 import { api } from '../api.js'
+import { useAsyncData } from '../hooks/useAsyncData.js'
 import { ViewHeader, Spinner, ErrorNote } from './ui.jsx'
 import ExerciseCard from './ExerciseCard.jsx'
 
 const DAY_LABEL = { A: 'Day A · Heavy', B: 'Day B · Light', C: 'Day C · Top-set' }
 
 export default function PlanView() {
-  const [plan, setPlan] = useState(null)
-  const [error, setError] = useState(null)
-
-  useEffect(() => {
-    api.getNext().then(setPlan).catch((e) => setError(e.message))
-  }, [])
+  const { data: plan, error } = useAsyncData(api.getNext)
 
   if (error) return <ErrorNote>{error}</ErrorNote>
   if (!plan) return <Spinner label="Looking ahead…" />

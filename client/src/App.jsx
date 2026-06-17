@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { api } from './api.js'
+import { useAsyncData } from './hooks/useAsyncData.js'
 import BottomNav from './components/BottomNav.jsx'
 import Onboarding from './components/Onboarding.jsx'
 import WorkoutView from './components/WorkoutView.jsx'
@@ -27,20 +28,7 @@ function Shell({ children, nav }) {
 
 export default function App() {
   const [tab, setTab] = useState('workout')
-  const [exercises, setExercises] = useState(null)
-  const [error, setError] = useState(null)
-
-  async function loadExercises() {
-    try {
-      setExercises(await api.getExercises())
-    } catch (e) {
-      setError(e.message)
-    }
-  }
-
-  useEffect(() => {
-    loadExercises()
-  }, [])
+  const { data: exercises, error, reload: loadExercises } = useAsyncData(api.getExercises)
 
   if (error && !exercises) return <Shell><ErrorNote>{error}</ErrorNote></Shell>
   if (!exercises) return <Shell><Spinner label="Starting up…" /></Shell>

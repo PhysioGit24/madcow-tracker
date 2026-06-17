@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { api } from '../api.js'
+import { useAsyncData } from '../hooks/useAsyncData.js'
 import { ViewHeader, Spinner, ErrorNote, Card } from './ui.jsx'
 
 // Minimal dependency-free sparkline for the body-weight series.
@@ -31,22 +32,9 @@ function Sparkline({ points }) {
 }
 
 export default function ProgressView() {
-  const [history, setHistory] = useState(null)
-  const [error, setError] = useState(null)
+  const { data: history, error, setError, reload } = useAsyncData(api.getWeightHistory)
   const [weight, setWeight] = useState('')
   const [busy, setBusy] = useState(false)
-
-  async function load() {
-    try {
-      setHistory(await api.getWeightHistory())
-    } catch (e) {
-      setError(e.message)
-    }
-  }
-
-  useEffect(() => {
-    load()
-  }, [])
 
   async function handleLog(e) {
     e.preventDefault()
@@ -57,7 +45,7 @@ export default function ProgressView() {
     try {
       await api.logWeight(kg)
       setWeight('')
-      await load()
+      await reload()
     } catch (err) {
       setError(err.message)
     } finally {

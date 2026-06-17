@@ -1,8 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { api } from '../api.js'
+import { useAsyncData } from '../hooks/useAsyncData.js'
+import { useAccessoryProgress } from '../hooks/useAccessoryProgress.js'
 import { ViewHeader, Spinner, ErrorNote, Card } from './ui.jsx'
 import SetFocus from './SetFocus.jsx'
 import AccessoryFocus from './AccessoryFocus.jsx'
+import MainLiftCard from './workout/MainLiftCard.jsx'
+import AccessoryCard from './workout/AccessoryCard.jsx'
 
 const DAY_LABEL = {
   A: 'Day A · Heavy (Mon)',
@@ -10,97 +14,12 @@ const DAY_LABEL = {
   C: 'Day C · Top-set (Fri)',
 }
 
-// The "top set" of a lift = its heaviest set (the working/PR set), shown on the
-// overview card.
-function topSet(sets) {
-  return sets.reduce((a, b) => (b.targetWeight > a.targetWeight ? b : a))
-}
-
-// Massive full-width card for one main lift: name + progress on the left, the top
-// set target on the right. Tapping opens the focus view.
-function MainLiftCard({ exercise, onOpen }) {
-  const done = exercise.sets.filter((s) => s.completed).length
-  const total = exercise.sets.length
-  const allDone = done === total
-  const top = topSet(exercise.sets)
-
-  return (
-    <button
-      onClick={onOpen}
-      className={`flex w-full items-center justify-between rounded-2xl border px-5 py-6 text-left transition-colors ${
-        allDone
-          ? 'border-emerald-800 bg-emerald-950/30'
-          : 'border-gray-800 bg-gray-900 hover:border-gray-700'
-      }`}
-    >
-      <div>
-        <p className="text-xl font-bold">{exercise.exerciseName}</p>
-        <p className={`mt-1 text-xs ${allDone ? 'text-emerald-400' : 'text-gray-500'}`}>
-          {allDone ? '✓ all sets done' : `${done}/${total} sets`}
-        </p>
-      </div>
-      <div className="text-right">
-        <p className="text-2xl font-extrabold leading-none">
-          {top.targetWeight}
-          <span className="ml-1 text-base font-bold text-gray-400">kg</span>
-        </p>
-        <p className="mt-1 text-sm text-gray-400">× {top.targetReps}</p>
-      </div>
-    </button>
-  )
-}
-
-// Clean accessory card: name + completion status on the left, weight on the right.
-// Mirrors MainLiftCard's done/total + "✓ all sets done" feedback.
-function AccessoryCard({ accessory, progress, onOpen }) {
-  const done = progress?.length ?? 0
-  const total = accessory.sets
-  const allDone = total > 0 && done >= total
-
-  return (
-    <button
-      onClick={onOpen}
-      className={`flex w-full items-center justify-between rounded-xl border px-4 py-3.5 text-left transition-colors ${
-        allDone
-          ? 'border-emerald-800 bg-emerald-950/30'
-          : 'border-gray-800 bg-gray-900 hover:border-gray-700'
-      }`}
-    >
-      <div>
-        <p className="font-semibold">{accessory.name}</p>
-        <p className={`mt-0.5 text-xs ${allDone ? 'text-emerald-400' : 'text-gray-500'}`}>
-          {allDone ? '✓ all sets done' : `${done}/${total} sets · ${accessory.target}`}
-        </p>
-      </div>
-      <p className="text-sm font-semibold text-gray-300">
-        {accessory.weight > 0 ? `${accessory.weight} kg` : 'BW'}
-      </p>
-    </button>
-  )
-}
-
 export default function WorkoutView() {
-  const [session, setSession] = useState(null)
-  const [error, setError] = useState(null)
+  const { data: session, setData: setSession, error, setError, reload: load } = useAsyncData(api.getToday)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState(null)
   const [focus, setFocus] = useState(null) // { kind: 'main' | 'accessory', index }
-  // Per-accessory set progress, keyed by accessory id → array of { passed }.
-  // Client-side + ephemeral (resets with the session), like an in-progress workout.
-  const [accProgress, setAccProgress] = useState({})
-
-  async function load() {
-    setError(null)
-    try {
-      setSession(await api.getToday())
-    } catch (e) {
-      setError(e.message)
-    }
-  }
-
-  useEffect(() => {
-    load()
-  }, [])
+  const { progress: accProgress, logSet: logAccessorySet, reset: resetAccProgress } = useAccessoryProgress()
 
   async function handleSetAccessoryWeight(id, weight) {
     try {
@@ -118,16 +37,6 @@ export default function WorkoutView() {
     } catch (e) {
       setError(e.message)
     }
-  }
-
-  // Log one accessory set, then auto-advance. When the final set is logged, close
-  // the focus view and return to the overview (where the card now reads "✓ done").
-  function handleLogAccessorySet(accessory, passed) {
-    const done = accProgress[accessory.id] ?? []
-    if (done.length >= accessory.sets) return
-    const next = [...done, { passed }]
-    setAccProgress((prev) => ({ ...prev, [accessory.id]: next }))
-    if (next.length >= accessory.sets) setFocus(null)
   }
 
   async function handleLogSet(setId, actualReps) {
@@ -176,7 +85,9 @@ export default function WorkoutView() {
         progress={accProgress[accessory.id] ?? []}
         onSetWeight={handleSetAccessoryWeight}
         onSetTarget={handleSetAccessoryTarget}
-        onLogSet={(passed) => handleLogAccessorySet(accessory, passed)}
+        onLogSet={(passed) => {
+          if (logAccessorySet(accessory, passed)) setFocus(null)
+        }}
         onBack={() => setFocus(null)}
       />
     )
@@ -208,7 +119,7 @@ export default function WorkoutView() {
           onClick={() => {
             setResult(null)
             setSession(null)
-            setAccProgress({})
+            resetAccProgress()
             load()
           }}
           className="mt-5 w-full rounded-lg bg-emerald-600 py-2.5 font-medium text-white hover:bg-emerald-500"

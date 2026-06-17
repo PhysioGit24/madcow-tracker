@@ -1,4 +1,5 @@
 import { PlateStack } from './PlateGuide.jsx'
+import SetTimeline from './SetTimeline.jsx'
 
 // Full-screen "hero" view for one main lift: giant current-set readout, the smart
 // plate-load badge, a subway-style set timeline, and the big Passed/Failed actions.
@@ -10,27 +11,10 @@ function setLabel(set) {
   return set.targetReps === 8 ? 'Back-off' : 'Working'
 }
 
-// One node in the horizontal timeline.
-function TimelineNode({ set, index, active }) {
-  const failed = set.completed && (set.actualReps ?? 0) === 0
-  const succeeded = set.completed && !failed
-
-  let circle = 'border-gray-600 bg-gray-900 text-gray-500'
-  if (failed) circle = 'border-rose-500 bg-rose-500 text-white'
-  else if (succeeded) circle = 'border-emerald-500 bg-emerald-500 text-gray-950'
-  else if (active) circle = 'border-emerald-400 bg-emerald-500 text-gray-950 ring-4 ring-emerald-500/30'
-
-  return (
-    <div className="flex flex-1 flex-col items-center gap-1">
-      <div className={`z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 text-xs font-bold ${circle}`}>
-        {failed ? '✗' : succeeded ? '✓' : index + 1}
-      </div>
-      <span className={`text-[11px] font-semibold ${active ? 'text-emerald-300' : 'text-gray-400'}`}>
-        {set.targetWeight}
-      </span>
-      <span className="text-[10px] text-gray-500">×{set.targetReps}</span>
-    </div>
-  )
+// A completed set with 0 reps is a fail; otherwise it passed.
+function setStatus(set) {
+  if (!set.completed) return 'pending'
+  return (set.actualReps ?? 0) === 0 ? 'failed' : 'passed'
 }
 
 export default function SetFocus({ exercise, onLog, onBack, busy }) {
@@ -82,14 +66,15 @@ export default function SetFocus({ exercise, onLog, onBack, busy }) {
         </div>
 
         {/* Subway-style timeline */}
-        <div className="relative w-full max-w-sm px-2">
-          <div className="absolute left-6 right-6 top-4 h-0.5 bg-gray-700" />
-          <div className="relative flex justify-between">
-            {sets.map((s, i) => (
-              <TimelineNode key={s.id ?? i} set={s} index={i} active={!allDone && i === idx} />
-            ))}
-          </div>
-        </div>
+        <SetTimeline
+          items={sets.map((s) => ({
+            key: s.id,
+            status: setStatus(s),
+            label: s.targetWeight,
+            subLabel: `×${s.targetReps}`,
+          }))}
+          activeIndex={allDone ? -1 : idx}
+        />
       </div>
 
       {/* Big bottom actions */}
