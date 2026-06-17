@@ -1,45 +1,35 @@
-// Per-day accessory schedule. The prescription (sets/reps/hold/distance) is
-// fixed here; the LOAD for each accessory comes from the exercise's editable
-// current_working_weight in the DB. Day C alternates between two week variants,
-// flipping every Friday session.
+// Accessory domain helpers. The per-day schedule now lives in the DB (table
+// `accessories`); this module only classifies tracking types and shapes rows for
+// the API. Tracking types:
+//   Weighted_Reps     — sets × reps at an editable load (target fixed)
+//   Weighted_Distance — sets × distance at an editable load (target fixed)
+//   BW_Reps           — bodyweight reps; target (e.g. 'Max', '10') is editable
+//   BW_Time           — timed hold (e.g. '60s'); target is editable
 
-export const ACCESSORY_SCHEDULE = {
-  A: [
-    { name: 'Weighted Hyperextensions', sets: 3, reps: 10 },
-    { name: 'Sit-ups', sets: 3, reps: 'max' },
-    { name: 'Plank', sets: 3, hold: 60 },
-  ],
-  B: [
-    { name: 'Weighted Dips', sets: 3, reps: 8 },
-    { name: 'Barbell Curls', sets: 3, reps: 8 },
-    { name: 'Dumbbell Lateral Raises', sets: 3, reps: 10 },
-  ],
-  // Day C is a list of week variants; the active one flips every Friday.
-  C: [
-    [
-      { name: 'Pull-ups', sets: 3, reps: 5 },
-      { name: 'Y-T-W Postural Circuit', sets: 3, reps: 10 },
-    ],
-    [
-      { name: 'Pull-ups', sets: 3, reps: 5 },
-      { name: "Farmer's Walks", sets: 3, distance: 50 },
-    ],
-  ],
+export const TRACKING_TYPES = ['Weighted_Reps', 'BW_Reps', 'BW_Time', 'Weighted_Distance']
+
+// Bodyweight movements progress by reps/time, so their target is user-editable.
+// Weighted movements progress by load, so their target stays as programmed.
+export function isTargetEditable(trackingType) {
+  return trackingType === 'BW_Reps' || trackingType === 'BW_Time'
 }
 
-// Human-readable target string for one accessory prescription.
-// e.g. "3 × 10", "3 × max", "3 × 60s", "3 × 50m".
-export function accessoryTarget(entry) {
-  if (entry.hold != null) return `${entry.sets} × ${entry.hold}s`
-  if (entry.distance != null) return `${entry.sets} × ${entry.distance}m`
-  return `${entry.sets} × ${entry.reps}`
+// A human-readable prescription, e.g. "3 × 8", "3 × Max", "3 × 60s", "3 × 30m".
+export function accessoryTarget(row) {
+  return `${row.sets} × ${row.target}`
 }
 
-// Resolve the accessories for a given day. Day C is a per-week list; weekIndex
-// (0/1) selects the variant and flips each completed Friday session.
-export function accessoriesForDay(dayType, weekIndex = 0) {
-  const entry = ACCESSORY_SCHEDULE[dayType]
-  if (!entry) return []
-  const list = Array.isArray(entry[0]) ? entry[weekIndex % entry.length] : entry
-  return list.map((e) => ({ name: e.name, target: accessoryTarget(e) }))
+// Reshape an `accessories` DB row into the API shape consumed by the client.
+export function shapeAccessory(row) {
+  return {
+    id: row.id,
+    dayType: row.day_type,
+    name: row.name,
+    trackingType: row.tracking_type,
+    sets: row.sets,
+    target: row.target,
+    weight: row.weight,
+    editableTarget: isTargetEditable(row.tracking_type),
+    display: accessoryTarget(row),
+  }
 }

@@ -27,12 +27,25 @@ export const api = {
   completeSession: (sessionId) =>
     request(`/workout/sessions/${sessionId}/complete`, { method: 'POST' }),
 
+  // Accessories (editable weight + BW target)
+  getAccessories: (dayType) => request(`/accessories/${dayType}`),
+  updateAccessory: (id, patch) => request(`/accessories/${id}`, { method: 'PATCH', body: patch }),
+
   // Nutrition
   parseFood: (rawInput) => request('/food/parse', { method: 'POST', body: { rawInput } }),
   logFood: (entry) => request('/food/log', { method: 'POST', body: entry }),
   updateMeal: (id, entry) => request(`/food/meals/${id}`, { method: 'PUT', body: entry }),
   deleteMeal: (id) => request(`/food/meals/${id}`, { method: 'DELETE' }),
   getFoodToday: () => request('/food/today'),
+
+  // Nutrition timeline (daily checklist)
+  getTimeline: () => request('/timeline/today'),
+  setTimelineComplete: (id, completed) =>
+    request(`/timeline/${id}/complete`, { method: 'POST', body: { completed } }),
+  setTimelineMultiplier: (id, multiplier) =>
+    request(`/timeline/${id}`, { method: 'PATCH', body: { multiplier } }),
+  setIngredientQty: (id, actualQty) =>
+    request(`/timeline/ingredients/${id}`, { method: 'PATCH', body: { actualQty } }),
 
   // Health
   getWeightHistory: () => request('/health/weight'),

@@ -12,18 +12,20 @@ const PLATE_STYLE = {
 }
 
 // Visual stack of the plates on ONE side of the bar (heaviest nearest the bar).
-function PlateStack({ plates }) {
+// `size="lg"` renders bigger chips for the focus-mode hero badge.
+function PlateStack({ plates, size = 'sm', center = false }) {
+  const lg = size === 'lg'
   if (!plates || plates.length === 0) {
-    return <span className="text-xs text-gray-500">empty bar (20kg)</span>
+    return <span className={lg ? 'text-base text-gray-500' : 'text-xs text-gray-500'}>empty bar (20kg)</span>
   }
   return (
-    <div className="flex flex-wrap items-center gap-1">
+    <div className={`flex flex-wrap items-center gap-1 ${center ? 'justify-center' : ''}`}>
       {plates.map((p, i) => (
         <span
           key={`${p}-${i}`}
-          className={`inline-flex h-6 min-w-[2.25rem] items-center justify-center rounded text-[11px] font-semibold text-white ${
-            PLATE_STYLE[p] || 'bg-gray-600'
-          }`}
+          className={`inline-flex items-center justify-center rounded font-semibold text-white ${
+            lg ? 'h-11 min-w-[3rem] text-base' : 'h-6 min-w-[2.25rem] text-[11px]'
+          } ${PLATE_STYLE[p] || 'bg-gray-600'}`}
         >
           {p}
         </span>

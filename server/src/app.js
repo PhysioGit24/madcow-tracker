@@ -4,6 +4,8 @@ import { hostGuard, corsOptions } from './middleware/security.js'
 import { createWorkoutRouter } from './routes/workouts.js'
 import { createFoodRouter } from './routes/food.js'
 import { createHealthRouter } from './routes/health.js'
+import { createTimelineRouter } from './routes/timeline.js'
+import { createAccessoryRouter } from './routes/accessories.js'
 
 // Build the Express app around an injected DB handle.
 // `fetchFn` is forwarded to the food parser so tests can supply a deterministic stub.
@@ -23,6 +25,8 @@ export function createApp(db, { fetchFn } = {}) {
   app.use('/api/workout', createWorkoutRouter(db))
   app.use('/api/food', createFoodRouter(db, fetchFn))
   app.use('/api/health', createHealthRouter(db))
+  app.use('/api/timeline', createTimelineRouter(db))
+  app.use('/api/accessories', createAccessoryRouter(db))
 
   return app
 }

@@ -59,14 +59,29 @@ export function markSessionComplete(db, id, completedAt) {
     .run(completedAt, id)
 }
 
-// How many sessions of a given day_type have been completed. Used to flip the
-// Day C accessory week (Y-T-W vs Farmer's Walks) every Friday.
-export function getCompletedSessionCount(db, dayType) {
-  return db
-    .prepare(
-      "SELECT COUNT(*) AS n FROM workout_sessions WHERE day_type = ? AND completed_at IS NOT NULL"
-    )
-    .get(dayType).n
+// --- Accessories ---
+
+// The accessories scheduled for a training day, in display order.
+export function getAccessoriesForDay(db, dayType) {
+  return db.prepare('SELECT * FROM accessories WHERE day_type = ? ORDER BY sort_order').all(dayType)
+}
+
+export function getAllAccessories(db) {
+  return db.prepare('SELECT * FROM accessories ORDER BY day_type, sort_order').all()
+}
+
+export function getAccessory(db, id) {
+  return db.prepare('SELECT * FROM accessories WHERE id = ?').get(id)
+}
+
+// Update an accessory's editable load (kg).
+export function updateAccessoryWeight(db, id, weight) {
+  return db.prepare('UPDATE accessories SET weight = ? WHERE id = ?').run(weight, id)
+}
+
+// Update an accessory's editable target (reps/time string), for BW_* movements.
+export function updateAccessoryTarget(db, id, target) {
+  return db.prepare('UPDATE accessories SET target = ? WHERE id = ?').run(target, id)
 }
 
 // --- Workout sets ---
@@ -226,6 +241,97 @@ export function upsertDailyTarget(db, target) {
 
 export function getDailyTarget(db, date) {
   return db.prepare('SELECT * FROM daily_targets WHERE effective_date = ?').get(date)
+}
+
+// --- Nutrition timeline ---
+
+// Every timeline block, ordered by time of day.
+export function getTimelineBlocks(db) {
+  return db.prepare('SELECT * FROM nutrition_timeline ORDER BY time_block').all()
+}
+
+export function getTimelineBlock(db, id) {
+  return db.prepare('SELECT * FROM nutrition_timeline WHERE id = ?').get(id)
+}
+
+// Timeline blocks for one date, each annotated with whether it's been ticked
+// that day (1/0) and the portion multiplier logged (defaults to 1 when absent).
+export function getTimelineForDate(db, date) {
+  return db
+    .prepare(
+      `SELECT t.*,
+              (c.id IS NOT NULL)        AS completed,
+              COALESCE(c.multiplier, 1) AS multiplier
+       FROM nutrition_timeline t
+       LEFT JOIN timeline_completions c
+         ON c.block_id = t.id AND c.completed_date = ?
+       ORDER BY t.time_block`
+    )
+    .all(date)
+}
+
+// Tick (or untick) a block for a date. Idempotent in both directions: ticking an
+// already-ticked block is a no-op, unticking an absent one is a no-op.
+export function setTimelineCompletion(db, blockId, date, completed) {
+  if (completed) {
+    return db
+      .prepare('INSERT OR IGNORE INTO timeline_completions (block_id, completed_date) VALUES (?, ?)')
+      .run(blockId, date)
+  }
+  return db
+    .prepare('DELETE FROM timeline_completions WHERE block_id = ? AND completed_date = ?')
+    .run(blockId, date)
+}
+
+// --- Timeline ingredients ---
+
+// A block's ingredients for a date, each with the actual amount eaten that day
+// (falls back to the planned base_qty when not overridden).
+export function getIngredientsForDate(db, blockId, date) {
+  return db
+    .prepare(
+      `SELECT i.*, COALESCE(l.actual_qty, i.base_qty) AS actual_qty
+       FROM timeline_ingredients i
+       LEFT JOIN timeline_ingredient_logs l
+         ON l.ingredient_id = i.id AND l.log_date = ?
+       WHERE i.block_id = ?
+       ORDER BY i.sort_order`
+    )
+    .all(date, blockId)
+}
+
+export function getIngredient(db, id) {
+  return db.prepare('SELECT * FROM timeline_ingredients WHERE id = ?').get(id)
+}
+
+// Set the actual amount eaten of an ingredient for a date. Back at the planned
+// amount → delete the override row (clean); otherwise upsert it.
+export function setIngredientActualQty(db, ingredientId, date, qty) {
+  const ing = db.prepare('SELECT base_qty FROM timeline_ingredients WHERE id = ?').get(ingredientId)
+  if (ing && Math.abs(qty - ing.base_qty) < 1e-9) {
+    return db
+      .prepare('DELETE FROM timeline_ingredient_logs WHERE ingredient_id = ? AND log_date = ?')
+      .run(ingredientId, date)
+  }
+  return db
+    .prepare(
+      `INSERT INTO timeline_ingredient_logs (ingredient_id, log_date, actual_qty)
+       VALUES (?, ?, ?)
+       ON CONFLICT (ingredient_id, log_date) DO UPDATE SET actual_qty = excluded.actual_qty`
+    )
+    .run(ingredientId, date, qty)
+}
+
+// Set the portion multiplier for a block on a date. Adjusting a portion implies
+// the meal is logged, so this upserts a completion row (creating it if needed).
+export function setTimelineMultiplier(db, blockId, date, multiplier) {
+  return db
+    .prepare(
+      `INSERT INTO timeline_completions (block_id, completed_date, multiplier)
+       VALUES (?, ?, ?)
+       ON CONFLICT (block_id, completed_date) DO UPDATE SET multiplier = excluded.multiplier`
+    )
+    .run(blockId, date, multiplier)
 }
 
 // --- Body weight ---

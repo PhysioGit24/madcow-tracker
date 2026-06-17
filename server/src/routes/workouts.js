@@ -1,21 +1,16 @@
 import { Router } from 'express'
 import { generateSession, applyProgression, NEXT_DAY, DAY_EXERCISES } from '../engines/MadcowEngine.js'
 import { buildRampPlan, ALL_PLATES } from '../engines/PlateMath.js'
-import { accessoriesForDay } from '../engines/accessories.js'
+import { shapeAccessory } from '../engines/accessories.js'
 import * as q from '../db/queries.js'
 
 const today = () => new Date().toISOString().slice(0, 10)
 
-// The accessory block for a day: the scheduled lifts (Day C flips its week every
-// completed Friday) joined with each lift's current editable weight.
+// The accessory block for a day: the scheduled accessories straight from the
+// `accessories` table, each carrying its editable weight + (for BW movements)
+// editable target.
 function accessoryBlock(db, dayType) {
-  const weekIndex = dayType === 'C' ? q.getCompletedSessionCount(db, 'C') % 2 : 0
-  const weights = new Map(q.getAllExercises(db).map((e) => [e.name, e.current_working_weight]))
-  return accessoriesForDay(dayType, weekIndex).map((a) => ({
-    name: a.name,
-    target: a.target,
-    weight: weights.get(a.name) ?? 0,
-  }))
+  return q.getAccessoriesForDay(db, dayType).map(shapeAccessory)
 }
 
 // Additive "smart lazy loading" plate plan for one exercise's ramp. Takes the

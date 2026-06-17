@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { ViewHeader, Spinner, ErrorNote, Card } from './ui.jsx'
-import ExerciseCard from './ExerciseCard.jsx'
+import SetFocus from './SetFocus.jsx'
+import AccessoryFocus from './AccessoryFocus.jsx'
 
 const DAY_LABEL = {
   A: 'Day A · Heavy (Mon)',
@@ -9,64 +10,72 @@ const DAY_LABEL = {
   C: 'Day C · Top-set (Fri)',
 }
 
-// One accessory row: a done checkbox, the name, its static set/rep target, and
-// an editable weight field. The target is fixed by the programme; the weight is
-// the user's load and is persisted via PUT /weights when committed.
-function AccessoryRow({ accessory, onCommitWeight }) {
-  const [checked, setChecked] = useState(false)
-  const [weight, setWeight] = useState(String(accessory.weight ?? 0))
+// The "top set" of a lift = its heaviest set (the working/PR set), shown on the
+// overview card.
+function topSet(sets) {
+  return sets.reduce((a, b) => (b.targetWeight > a.targetWeight ? b : a))
+}
 
-  const commit = () => {
-    const n = Number(weight)
-    if (Number.isFinite(n) && n >= 0 && n !== accessory.weight) onCommitWeight(accessory.name, n)
-  }
+// Massive full-width card for one main lift: name + progress on the left, the top
+// set target on the right. Tapping opens the focus view.
+function MainLiftCard({ exercise, onOpen }) {
+  const done = exercise.sets.filter((s) => s.completed).length
+  const total = exercise.sets.length
+  const allDone = done === total
+  const top = topSet(exercise.sets)
 
   return (
-    <li className="flex items-center gap-3 text-sm">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={() => setChecked((v) => !v)}
-        className="h-4 w-4 shrink-0 accent-emerald-500"
-        aria-label={`${accessory.name} done`}
-      />
-      <span className={`flex-1 truncate ${checked ? 'text-gray-500 line-through' : ''}`}>
-        {accessory.name}
-      </span>
-      <span className="shrink-0 text-xs text-gray-400">{accessory.target}</span>
-      <span className="flex shrink-0 items-center gap-1">
-        <input
-          type="number"
-          min="0"
-          inputMode="decimal"
-          value={weight}
-          onChange={(e) => setWeight(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') e.currentTarget.blur()
-          }}
-          className="w-14 rounded border border-gray-700 bg-gray-900 px-1.5 py-1 text-center text-xs"
-          aria-label={`${accessory.name} weight in kg`}
-        />
-        <span className="text-xs text-gray-500">kg</span>
-      </span>
-    </li>
+    <button
+      onClick={onOpen}
+      className={`flex w-full items-center justify-between rounded-2xl border px-5 py-6 text-left transition-colors ${
+        allDone
+          ? 'border-emerald-800 bg-emerald-950/30'
+          : 'border-gray-800 bg-gray-900 hover:border-gray-700'
+      }`}
+    >
+      <div>
+        <p className="text-xl font-bold">{exercise.exerciseName}</p>
+        <p className={`mt-1 text-xs ${allDone ? 'text-emerald-400' : 'text-gray-500'}`}>
+          {allDone ? '✓ all sets done' : `${done}/${total} sets`}
+        </p>
+      </div>
+      <div className="text-right">
+        <p className="text-2xl font-extrabold leading-none">
+          {top.targetWeight}
+          <span className="ml-1 text-base font-bold text-gray-400">kg</span>
+        </p>
+        <p className="mt-1 text-sm text-gray-400">× {top.targetReps}</p>
+      </div>
+    </button>
   )
 }
 
-// The Accessories block: the day's scheduled accessories (Day C alternates
-// weekly), each with a done tick and an editable weight.
-function AccessoriesBlock({ accessories, onSetWeight }) {
-  if (!accessories?.length) return null
+// Clean accessory card: name + completion status on the left, weight on the right.
+// Mirrors MainLiftCard's done/total + "✓ all sets done" feedback.
+function AccessoryCard({ accessory, progress, onOpen }) {
+  const done = progress?.length ?? 0
+  const total = accessory.sets
+  const allDone = total > 0 && done >= total
+
   return (
-    <Card className="mt-3">
-      <p className="mb-2 text-sm font-semibold text-gray-300">Accessories</p>
-      <ul className="space-y-2">
-        {accessories.map((a) => (
-          <AccessoryRow key={a.name} accessory={a} onCommitWeight={onSetWeight} />
-        ))}
-      </ul>
-    </Card>
+    <button
+      onClick={onOpen}
+      className={`flex w-full items-center justify-between rounded-xl border px-4 py-3.5 text-left transition-colors ${
+        allDone
+          ? 'border-emerald-800 bg-emerald-950/30'
+          : 'border-gray-800 bg-gray-900 hover:border-gray-700'
+      }`}
+    >
+      <div>
+        <p className="font-semibold">{accessory.name}</p>
+        <p className={`mt-0.5 text-xs ${allDone ? 'text-emerald-400' : 'text-gray-500'}`}>
+          {allDone ? '✓ all sets done' : `${done}/${total} sets · ${accessory.target}`}
+        </p>
+      </div>
+      <p className="text-sm font-semibold text-gray-300">
+        {accessory.weight > 0 ? `${accessory.weight} kg` : 'BW'}
+      </p>
+    </button>
   )
 }
 
@@ -75,6 +84,10 @@ export default function WorkoutView() {
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState(null)
+  const [focus, setFocus] = useState(null) // { kind: 'main' | 'accessory', index }
+  // Per-accessory set progress, keyed by accessory id → array of { passed }.
+  // Client-side + ephemeral (resets with the session), like an in-progress workout.
+  const [accProgress, setAccProgress] = useState({})
 
   async function load() {
     setError(null)
@@ -89,21 +102,39 @@ export default function WorkoutView() {
     load()
   }, [])
 
-  // Persist an edited accessory weight, then refresh so the block reflects it.
-  async function handleSetAccessoryWeight(name, weight) {
+  async function handleSetAccessoryWeight(id, weight) {
     try {
-      await api.setWeights({ [name]: weight })
+      await api.updateAccessory(id, { weight })
       await load()
     } catch (e) {
       setError(e.message)
     }
   }
 
+  async function handleSetAccessoryTarget(id, target) {
+    try {
+      await api.updateAccessory(id, { target })
+      await load()
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+
+  // Log one accessory set, then auto-advance. When the final set is logged, close
+  // the focus view and return to the overview (where the card now reads "✓ done").
+  function handleLogAccessorySet(accessory, passed) {
+    const done = accProgress[accessory.id] ?? []
+    if (done.length >= accessory.sets) return
+    const next = [...done, { passed }]
+    setAccProgress((prev) => ({ ...prev, [accessory.id]: next }))
+    if (next.length >= accessory.sets) setFocus(null)
+  }
+
   async function handleLogSet(setId, actualReps) {
     setBusy(true)
     try {
       await api.logSet(session.sessionId, setId, actualReps)
-      await load() // refetch so completed flags + counts update
+      await load() // refetch so completed flags + the timeline advance
     } catch (e) {
       setError(e.message)
     } finally {
@@ -125,6 +156,31 @@ export default function WorkoutView() {
 
   if (error && !session) return <ErrorNote>{error}</ErrorNote>
   if (!session) return <Spinner label="Loading today's workout…" />
+
+  // --- Focus mode (Level 2) ---
+  if (focus?.kind === 'main') {
+    return (
+      <SetFocus
+        exercise={session.exercises[focus.index]}
+        onLog={handleLogSet}
+        onBack={() => setFocus(null)}
+        busy={busy}
+      />
+    )
+  }
+  if (focus?.kind === 'accessory') {
+    const accessory = session.accessories[focus.index]
+    return (
+      <AccessoryFocus
+        accessory={accessory}
+        progress={accProgress[accessory.id] ?? []}
+        onSetWeight={handleSetAccessoryWeight}
+        onSetTarget={handleSetAccessoryTarget}
+        onLogSet={(passed) => handleLogAccessorySet(accessory, passed)}
+        onBack={() => setFocus(null)}
+      />
+    )
+  }
 
   // After completion we show a summary and offer to load the next session.
   if (result) {
@@ -152,6 +208,7 @@ export default function WorkoutView() {
           onClick={() => {
             setResult(null)
             setSession(null)
+            setAccProgress({})
             load()
           }}
           className="mt-5 w-full rounded-lg bg-emerald-600 py-2.5 font-medium text-white hover:bg-emerald-500"
@@ -162,6 +219,7 @@ export default function WorkoutView() {
     )
   }
 
+  // --- Overview (Level 1) ---
   const allDone = session.exercises.every((ex) => ex.sets.every((s) => s.completed))
 
   return (
@@ -169,24 +227,34 @@ export default function WorkoutView() {
       <ViewHeader title="Today's Workout" subtitle={DAY_LABEL[session.dayType] ?? session.dayType} />
       {error && <div className="mb-3"><ErrorNote>{error}</ErrorNote></div>}
 
+      {/* Main lifts */}
       <div className="space-y-3">
         {session.exercises.map((ex, i) => (
-          <ExerciseCard
-            key={ex.exerciseName}
-            exercise={ex}
-            defaultOpen={i === 0}
-            onLogSet={handleLogSet}
-            busy={busy}
-          />
+          <MainLiftCard key={ex.exerciseName} exercise={ex} onOpen={() => setFocus({ kind: 'main', index: i })} />
         ))}
       </div>
 
-      <AccessoriesBlock accessories={session.accessories} onSetWeight={handleSetAccessoryWeight} />
+      {/* Accessories */}
+      {session.accessories?.length > 0 && (
+        <div className="mt-6">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Accessories</p>
+          <div className="space-y-2">
+            {session.accessories.map((a, i) => (
+              <AccessoryCard
+                key={a.id}
+                accessory={a}
+                progress={accProgress[a.id]}
+                onOpen={() => setFocus({ kind: 'accessory', index: i })}
+              />
+            ))}
+          </div>
+        </div>
+      )}
 
       <button
         onClick={handleComplete}
         disabled={busy}
-        className={`mt-5 w-full rounded-lg py-2.5 font-medium text-white disabled:opacity-50 ${
+        className={`mt-6 w-full rounded-2xl py-3.5 font-semibold text-white disabled:opacity-50 ${
           allDone ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-gray-800 hover:bg-gray-700'
         }`}
       >
