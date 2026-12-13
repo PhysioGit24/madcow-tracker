@@ -1,10 +1,4 @@
-# Madcow 5x5 & Adaptive Nutrition Tracker: Master Blueprint
-
-## AI Agent Instructions
-This document dictates the High-Level (HL) requirements, System Design, and Step-by-Step Execution Plan. 
-**Rule:** Do not jump ahead. Complete the execution phases sequentially. Ask for user review and sign-off before moving to the next phase.
-
----
+# Madcow 5x5 & Adaptive Nutrition Tracker: Product Requirements
 
 ## 1. High-Level Requirements (PRD)
 **Objective:** Build a web application to control the Madcow 5x5 program, optimize barbell loading, and dynamically track nutrition using natural language food logging.
@@ -36,7 +30,7 @@ This document dictates the High-Level (HL) requirements, System Design, and Step
 ---
 
 ## 4. Code Execution Plan
-AI Agent: Execute strictly in order.
+AI Agent: Do not jump ahead. Complete the phases in order, and ask for user review and sign-off before moving to the next one.
 
 ### Phase 1: DB & Initialization
 - [ ] Initialize monorepo. Set up `.env.example` for Nutritionix and Edamam API keys.
