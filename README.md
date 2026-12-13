@@ -47,15 +47,17 @@ cp .env.example server/.env
 
 ### Use it from your phone (LAN, opt-in)
 
-> **Warning:** there is no sign-in. Anyone on the same network can read and change your data while this is on. Use it only on a network you trust.
+> **Warning:** there are no user accounts. An access token is the only thing protecting your data from others on the network, and it travels over plain HTTP. Use this only on a network you trust.
 
 Replace `192.0.2.10` with your computer's IP address:
 
 ```bash
+export ACCESS_TOKEN="$(openssl rand -hex 32)"
+echo "$ACCESS_TOKEN"
 HOST=0.0.0.0 ALLOWED_HOSTS=192.0.2.10 npm run dev
 ```
 
-Then open `http://192.0.2.10:5173` on your phone.
+Open `http://192.0.2.10:5173` on your phone and enter the token once. Without `ACCESS_TOKEN`, the app refuses to start on a network address.
 
 ## Tests
 
@@ -68,7 +70,27 @@ Tests use Node's built-in test runner. They cover the plate maths, progression, 
 
 ## Security model
 
-The app has no sign-in, so it is built to stay on your machine. By default it listens on localhost only, rejects requests addressed to any other host name, and limits cross-origin access to localhost. Opening it to your network is a deliberate step, described above.
+| | |
+|---|---|
+| **Data held** | Workout history, body weight and food log, in an unencrypted SQLite file on your computer. Food API keys, if you add them, are in `server/.env`. |
+| **Who can reach it** | By default, only programs and people on the same computer. Other devices on your network can reach it only if you opt in. |
+
+**What's in place**
+
+- The client and server listen on localhost by default.
+- Requests addressed to an unknown host name are rejected. This blocks DNS rebinding, where a malicious website tries to reach a local app through your browser.
+- Cross-origin browser access is limited to localhost and hosts you allow.
+- LAN use requires an access token. The app refuses to start without one, every API request must carry it, and it is compared in constant time.
+- SQL queries are parameterised, and request bodies are capped at 64 KB.
+
+**Out of scope**
+
+- Other users or malware on the same computer, which can read the database file directly.
+- Someone capturing traffic on your network: LAN mode has no HTTPS, so the token and your data are readable in transit.
+- Separate user accounts, rate limiting, and exposure to the internet. Do not port-forward this app.
+- Nutritionix and Edamam: text sent to the food API goes to them.
+
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## Docs
 
