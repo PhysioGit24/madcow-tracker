@@ -79,4 +79,4 @@ The app has no sign-in, so it is built to stay on your machine. By default it li
 
 ## License
 
-No license has been added yet.
+[MIT](LICENSE)
