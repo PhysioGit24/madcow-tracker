@@ -31,7 +31,7 @@ This document dictates the High-Level (HL) requirements, System Design, and Step
 ## 3. System Design & Architecture
 **Stack:** React (Vite) + Tailwind CSS + Node.js (Express) + SQLite.
 **Target Infra:** Bare-metal Ubuntu host. 
-**Deployment:** `docker-compose.yml`. Node backend exposed to `0.0.0.0` for local network access via mobile browser.
+**Deployment:** `docker-compose.yml`. The app binds to localhost by default; local network access from a mobile browser is opt-in.
 
 ---
 

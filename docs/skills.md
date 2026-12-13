@@ -6,9 +6,9 @@
 
 ## Infrastructure & Deployment
 When proposing deployment scripts or containerization, adhere strictly to this environment:
-* **Target:** Bare-metal Ubuntu host (home server).
+* **Target:** Bare-metal Ubuntu host (a home server).
 * **Containerization:** Docker & Docker Compose (`docker-compose.yml`).
-* **Network:** The frontend and backend must bind to `0.0.0.0` so the UI is accessible via the host's local IP address on mobile devices.
+* **Network:** The frontend and backend bind to localhost by default. LAN access, for using the app from a phone, is opt-in through `HOST` and `ALLOWED_HOSTS`.
 * **No Kubernetes:** Do not suggest or write manifests for k3s, k8s, or Proxmox.
 
 ## Domain Logic: Madcow 5x5 & Plate Math
