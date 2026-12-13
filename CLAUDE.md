@@ -2,9 +2,9 @@
 
 ## Context
 Before writing any architecture, code, or deployment scripts, you MUST read the following context files:
-1. `blueprint.md` - Master PRD, UX requirements, and step-by-step execution plan.
-2. `skills.md` - Infrastructure guidelines and Madcow 5x5 domain math.
-3. `cicd.md` - Local Git hooks and testing requirements.
+1. `docs/PRD.md` - Master PRD, UX requirements, and step-by-step execution plan.
+2. `docs/skills.md` - Infrastructure guidelines and Madcow 5x5 domain math.
+3. `docs/cicd.md` - Local Git hooks and testing requirements.
 
 ## Build & Run Commands
 * Install: `npm install`

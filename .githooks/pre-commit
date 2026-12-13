@@ -1,5 +1,5 @@
 #!/bin/sh
-# Pre-commit gate (see cicd.md). Blocks the commit if lint or server tests fail.
+# Pre-commit gate (see docs/cicd.md). Blocks the commit if lint or server tests fail.
 # Do not bypass with --no-verify.
 set -e
 
