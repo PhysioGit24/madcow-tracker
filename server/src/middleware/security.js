@@ -1,8 +1,8 @@
-// Localhost-only network guards.
+// Localhost-by-default network guards.
 //
 // This is a local-first, single-user app. Even though the data layer is safe
-// (parameterised SQL throughout), the API has no auth, so we keep it reachable
-// only from the same machine and defend against the classic browser-side attack
+// (parameterised SQL throughout), the API has no sign-in on loopback, so we keep it
+// reachable only from the same machine (LAN use needs a token, see accessToken.js) and defend against the classic browser-side attack
 // for local services: DNS rebinding. A malicious page can rebind its own domain
 // to 127.0.0.1 and script requests at us; the kernel accepts the connection, but
 // the forged request still carries the attacker's Host/Origin. We reject anything
