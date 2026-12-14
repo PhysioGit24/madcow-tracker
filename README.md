@@ -8,8 +8,9 @@
 - **Who it's for:** lifters running Madcow 5x5 with a 20 kg bar and kg plates.
 - **Why it exists:** the app should hold the programme, so the only question left mid-workout is "which plates do I add next?" It runs on your own machine and needs no account.
 
-<!-- TODO(Eshed): add docs/images/workout.png (demo data only) and replace the line below. -->
-> `TODO(Eshed)`: screenshot of the Workout tab goes here (see [docs/images](docs/images/README.md)).
+<img src="docs/images/workout.png" width="280" alt="Squat, set 1 of 5: 5 reps at 40 kg, load 10 kg per side, with the next four sets shown below">
+
+_Demo data._
 
 ## Features
 
