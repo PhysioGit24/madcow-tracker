@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { api } from './api.js'
+import { api, ACCESS_TOKEN_REQUIRED } from './api.js'
 import { useAsyncData } from './hooks/useAsyncData.js'
+import AccessToken from './components/AccessToken.jsx'
 import BottomNav from './components/BottomNav.jsx'
 import Onboarding from './components/Onboarding.jsx'
 import WorkoutView from './components/WorkoutView.jsx'
@@ -30,6 +31,9 @@ export default function App() {
   const [tab, setTab] = useState('workout')
   const { data: exercises, error, reload: loadExercises } = useAsyncData(api.getExercises)
 
+  if (error === ACCESS_TOKEN_REQUIRED && !exercises) {
+    return <Shell><AccessToken onSaved={loadExercises} /></Shell>
+  }
   if (error && !exercises) return <Shell><ErrorNote>{error}</ErrorNote></Shell>
   if (!exercises) return <Shell><Spinner label="Starting up…" /></Shell>
 

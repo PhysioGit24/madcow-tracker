@@ -2,12 +2,22 @@
 // proxy to the Express server. Each helper throws on a non-2xx response so views
 // can surface errors uniformly.
 
+// Only needed when the app is opened over the LAN; on localhost nothing is stored.
+const TOKEN_KEY = 'madcow.accessToken'
+export const ACCESS_TOKEN_REQUIRED = 'Access token required'
+export const saveAccessToken = (token) => localStorage.setItem(TOKEN_KEY, token)
+
 async function request(path, { method = 'GET', body } = {}) {
+  const token = localStorage.getItem(TOKEN_KEY)
   const res = await fetch(`/api${path}`, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    headers: {
+      ...(body && { 'Content-Type': 'application/json' }),
+      ...(token && { Authorization: `Bearer ${token}` }),
+    },
     body: body ? JSON.stringify(body) : undefined,
   })
+  if (res.status === 401) throw new Error(ACCESS_TOKEN_REQUIRED)
   const text = await res.text()
   const data = text ? JSON.parse(text) : null
   if (!res.ok) {
