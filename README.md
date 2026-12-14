@@ -72,11 +72,11 @@ The app has no sign-in, so it is built to stay on your machine. By default it li
 
 ## Docs
 
-- [Product spec](blueprint.md): requirements, user experience and build plan
-- [Domain and architecture rules](skills.md): the plate and progression rules
-- [Development workflow](cicd.md): commit checks and testing rules
+- [Product spec](docs/PRD.md): requirements, user experience and build plan
+- [Domain and architecture rules](docs/skills.md): the plate and progression rules
+- [Development workflow](docs/cicd.md): commit checks and testing rules
 - [CLAUDE.md](CLAUDE.md): instructions for AI coding tools
 
 ## License
 
-No license has been added yet.
+[MIT](LICENSE)
