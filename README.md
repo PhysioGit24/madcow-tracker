@@ -99,6 +99,7 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 - [Product spec](docs/PRD.md): requirements, user experience and build plan
 - [Domain and architecture rules](docs/skills.md): the plate and progression rules
 - [Development workflow](docs/cicd.md): commit checks and testing rules
+- [Changelog](CHANGELOG.md): what is in each version
 - [CLAUDE.md](CLAUDE.md): instructions for AI coding tools
 
 ## License
