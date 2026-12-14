@@ -1,5 +1,7 @@
 # Madcow 5x5 Tracker
 
+[![CI](https://github.com/PhysioGit24/madcow-tracker/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/PhysioGit24/madcow-tracker/actions/workflows/ci.yml)
+
 **A workout tracker that does the Madcow 5x5 maths for you, so you can lift instead of calculate.**
 
 - **Problem:** Madcow 5x5 ramps the weight on almost every set and raises it week by week. Done by hand, that means working out percentages, rounding to plates you own, and remembering last week's numbers, all between heavy sets.
